@@ -70,6 +70,7 @@ public class MainActivity extends Activity implements SensorEventListener {
             if (currentPage == 1) updateNextPrayer();
             ticker.postDelayed(this, 1000);
         }
+        };
 
         private void requestExactAlarmAccess() {
             if (Build.VERSION.SDK_INT >= 31) {
@@ -88,7 +89,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                 Toast.makeText(this, "التنبيه الدقيق متاح", Toast.LENGTH_SHORT).show();
             }
         }
-    };
+    
 
     static {
         for (int i = 0; i < PrayerTimes.CITIES.length; i++) CITY_NAMES[i] = PrayerTimes.CITIES[i].name;

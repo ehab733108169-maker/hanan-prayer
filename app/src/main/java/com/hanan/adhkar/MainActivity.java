@@ -49,7 +49,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     static final String[] DHIKR = {"سبحان الله", "الحمد لله", "الله أكبر", "لا إله إلا الله",
             "سبحان الله وبحمده", "سبحان الله العظيم", "أستغفر الله", "اللهم صل على محمد"};
     static final String[] TYPES = {"أذكار الصباح", "أذكار المساء", "أذكار النوم", "أذكار بعد الصلاة"};
-    static final int GOLD = Color.rgb(216, 180, 90), NAVY = Color.rgb(9, 19, 33);
+    static final int GOLD = Color.rgb(255, 215, 64), NAVY = Color.rgb(3, 8, 20);
     final Handler handler = new Handler(Looper.getMainLooper());
     SharedPreferences prefs;
     LinearLayout page;
@@ -109,7 +109,8 @@ public class MainActivity extends Activity implements SensorEventListener {
         rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
-                int result = tts.setLanguage(new Locale("ar"));
+                int result = tts.setLanguage(new Locale("ar"));tts.setSpeechRate(0.82f);
+tts.setPitch(1.05f);
                 if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
                     Toast.makeText(this, "يلزم تثبيت صوت عربي غير متصل بالإنترنت من إعدادات الجهاز", Toast.LENGTH_LONG).show();
                 }

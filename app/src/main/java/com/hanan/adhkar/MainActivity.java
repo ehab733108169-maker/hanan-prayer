@@ -155,7 +155,7 @@ public class MainActivity extends Activity implements SensorEventListener {
             channel.setDescription("تذكيرات الصلاة والذكر");
             channel.enableVibration(true);
             channel.setVibrationPattern(new long[]{0, 500, 200, 500});
-            channel.setLockscreenVisibility(NotificationChannel.VISIBILITY_PUBLIC);
+            channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(channel);
         }
     }

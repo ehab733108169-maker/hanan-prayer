@@ -16,11 +16,7 @@ final class ReminderScheduler {
         int cityIndex = context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE).getInt("city", 0);
         cityIndex = Math.max(0, Math.min(PrayerTimes.CITIES.length - 1, cityIndex));
         PrayerTimes.City city = PrayerTimes.CITIES[cityIndex];
-        long nextAt = Long.MAX_VALUE;
-        String nextMessage = null;
-        String nextTitle = "تذكير حنان";
-        int nextId = 0;
-        for (int dayOffset = 0; dayOffset <= 2; dayOffset++) {
+        for (int dayOffset = 0; dayOffset <= 3; dayOffset++) {
             Calendar day = (Calendar) now.clone();
             day.add(Calendar.DAY_OF_YEAR, dayOffset);
             int[] prayerTimes = PrayerTimes.calculate(city, day);
@@ -28,75 +24,79 @@ final class ReminderScheduler {
                 if (i == 1) continue;
                 if (enabled(context, "alarm_prayer_" + i, enabled(context, "alarm_prayers", true))) {
                     long at = atMinute(day, prayerTimes[i]);
-                    if (at > now.getTimeInMillis() && at < nextAt) {
-                        nextAt = at;
-                        nextTitle = "حان وقت الصلاة";
-                        nextMessage = "يا حنان، حان الآن وقت صلاة " + PrayerTimes.NAMES[i];
-                        nextId = 100 + i;
-                    }
+                    String message = "يا حنان حياتي حان الآن موعد صلاة " + PrayerTimes.NAMES[i];
+                    scheduleOne(context, alarms, at, now, "حان وقت الصلاة", message, 100 + i);
                 }
                 if (enabled(context, "alarm_before_" + i, enabled(context, "alarm_before", true))) {
                     long at = atMinute(day, prayerTimes[i] - 10);
-                    if (at > now.getTimeInMillis() && at < nextAt) {
-                        nextAt = at;
-                        nextTitle = "اقترب وقت الصلاة";
-                        nextMessage = beforeMessage(i);
-                        nextId = 200 + i;
-                    }
+                    scheduleOne(context, alarms, at, now, "اقترب وقت الصلاة", beforeMessage(i), 200 + i);
                 }
             }
             if (enabled(context, "alarm_sunrise", true)) {
                 long at = atMinute(day, prayerTimes[1] - 20);
-                if (at > now.getTimeInMillis() && at < nextAt) {
-                    nextAt = at;
-                    nextTitle = "وقت الذكر قبل الشروق";
-                    nextMessage = "يا حنان، قبل طلوع الشمس وقت ذكر عظيم، سبحي وهللي واذكري الله حتى تطلع الشمس";
-                    nextId = 310;
-                }
+                scheduleOne(context, alarms, at, now, "أذكار قبل الشروق",
+                        "يا حنان حياتي حان وقت أذكار قبل الشروق", 302);
+            }
+            if (enabled(context, "alarm_sunset", true)) {
+                long at = atMinute(day, prayerTimes[4] - 20);
+                scheduleOne(context, alarms, at, now, "أذكار قبل الغروب",
+                        "يا حنان حياتي حان وقت أذكار قبل الغروب", 303);
             }
             Calendar morning = (Calendar) day.clone();
             morning.set(Calendar.HOUR_OF_DAY, 6); morning.set(Calendar.MINUTE, 0);
             Calendar evening = (Calendar) day.clone();
             evening.set(Calendar.HOUR_OF_DAY, 17); evening.set(Calendar.MINUTE, 0);
+            Calendar night = (Calendar) day.clone();
+            night.set(Calendar.HOUR_OF_DAY, 2); night.set(Calendar.MINUTE, 0);
+            Calendar sleep = (Calendar) day.clone();
+            sleep.set(Calendar.HOUR_OF_DAY, 22); sleep.set(Calendar.MINUTE, 30);
             if (enabled(context, "alarm_morning", enabled(context, "alarm_morning_evening", true))
-                    && morning.getTimeInMillis() > now.getTimeInMillis() && morning.getTimeInMillis() < nextAt) {
-                nextAt = morning.getTimeInMillis(); nextTitle = "أذكار الصباح";
-                nextMessage = "صباحك نور يا حنان، لا تنسي أذكار الصباح"; nextId = 320;
+                    ) {
+                scheduleOne(context, alarms, morning.getTimeInMillis(), now, "أذكار الصباح",
+                        "يا حنان حياتي حان وقت أذكار الصباح", 300);
             }
             if (enabled(context, "alarm_evening", enabled(context, "alarm_morning_evening", true))
-                    && evening.getTimeInMillis() > now.getTimeInMillis() && evening.getTimeInMillis() < nextAt) {
-                nextAt = evening.getTimeInMillis(); nextTitle = "أذكار المساء";
-                nextMessage = "مساءك نور يا حنان، لا تنسي أذكار المساء"; nextId = 321;
+                    ) {
+                scheduleOne(context, alarms, evening.getTimeInMillis(), now, "أذكار المساء",
+                        "يا حنان حياتي حان وقت أذكار المساء", 301);
+            }
+            if (enabled(context, "alarm_night", true)) {
+                scheduleOne(context, alarms, night.getTimeInMillis(), now, "قيام الليل",
+                        "يا حنان حياتي حان وقت قيام الليل", 304);
+            }
+            if (enabled(context, "alarm_sleep", true)) {
+                scheduleOne(context, alarms, sleep.getTimeInMillis(), now, "أذكار النوم",
+                        "يا حنان حياتي حان وقت أذكار النوم", 305);
             }
         }
         if (enabled(context, "alarm_hourly", true)) {
             Calendar hour = (Calendar) now.clone();
             hour.add(Calendar.HOUR_OF_DAY, 1);
             hour.set(Calendar.MINUTE, 0); hour.set(Calendar.SECOND, 0); hour.set(Calendar.MILLISECOND, 0);
-            if (hour.getTimeInMillis() < nextAt) {
-                int index = hour.get(Calendar.HOUR_OF_DAY) % 4;
-                String[] messages = {"سبحان الله وبحمده يا حنان", "لا إله إلا الله، جددي إيمانك يا حنان",
-                        "استغفري الله يا حنان، فالاستغفار راحة للقلب", "صلي على النبي يا حنان، اللهم صل وسلم على محمد"};
-                nextAt = hour.getTimeInMillis();
-                nextTitle = "تذكير الذكر";
-                nextMessage = messages[index];
-                nextId = 400 + index;
-            }
+            int index = hour.get(Calendar.HOUR_OF_DAY) % 4;
+            String[] messages = {"سبحان الله وبحمده يا حنان", "لا إله إلا الله، جددي إيمانك يا حنان",
+                    "استغفري الله يا حنان، فالاستغفار راحة للقلب", "صلي على النبي يا حنان، اللهم صل وسلم على محمد"};
+            scheduleOne(context, alarms, hour.getTimeInMillis(), now, "تذكير الذكر", messages[index], 400 + index);
         }
+    }
+
+    private static void scheduleOne(Context context, AlarmManager alarms, long at, Calendar now,
+                                    String title, String message, int alarmId) {
+        if (at <= now.getTimeInMillis()) return;
         Intent intent = new Intent(context, ReminderReceiver.class);
-        intent.putExtra("title", nextTitle);
-        intent.putExtra("message", nextMessage);
-        intent.putExtra("alarm_id", nextId);
-        PendingIntent pending = PendingIntent.getBroadcast(context, 52, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
-        alarms.cancel(pending);
-        if (nextMessage == null || nextAt == Long.MAX_VALUE) return;
+        intent.putExtra("title", title);
+        intent.putExtra("message", message);
+        intent.putExtra("alarm_id", alarmId);
+        int requestCode = alarmId * 1000 + (int) (at / 86_400_000L);
+        PendingIntent pending = PendingIntent.getBroadcast(context, requestCode, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT
+                        | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
         try {
-            if (Build.VERSION.SDK_INT >= 23) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt, pending);
-            else alarms.setExact(AlarmManager.RTC_WAKEUP, nextAt, pending);
+            if (Build.VERSION.SDK_INT >= 23) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending);
+            else alarms.setExact(AlarmManager.RTC_WAKEUP, at, pending);
         } catch (SecurityException deniedExactAlarm) {
-            if (Build.VERSION.SDK_INT >= 23) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, nextAt, pending);
-            else alarms.set(AlarmManager.RTC_WAKEUP, nextAt, pending);
+            if (Build.VERSION.SDK_INT >= 23) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending);
+            else alarms.set(AlarmManager.RTC_WAKEUP, at, pending);
         }
     }
 

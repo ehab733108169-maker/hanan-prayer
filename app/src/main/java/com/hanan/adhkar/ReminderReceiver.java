@@ -9,13 +9,6 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
-import android.speech.tts.Voice;
-
-import java.util.Locale;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ReminderReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
@@ -43,54 +36,28 @@ public class ReminderReceiver extends BroadcastReceiver {
             if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createOneShot(80, Math.min(255, vibrationLevel * 2)));
             else vibrator.vibrate(80);
         }
-        final String spoken = message;
-        final PendingResult result = goAsync();
-        final AtomicBoolean finished = new AtomicBoolean(false);
-        final TextToSpeech[] engine = new TextToSpeech[1];
-        Runnable finish = () -> {
-            if (!finished.compareAndSet(false, true)) return;
-            if (engine[0] != null) engine[0].shutdown();
-            result.finish();
+        int audioResource = prayerAudio(id);
+        if (audioResource == 0) {
             ReminderScheduler.schedule(context);
-        };
-        engine[0] = new TextToSpeech(context.getApplicationContext(), status -> {
-            if (status != TextToSpeech.SUCCESS) { finish.run(); return; }
-            int language = engine[0].setLanguage(new Locale("ar"));
-            if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED) {
-                finish.run();
-                return;
-            }
-            if (Build.VERSION.SDK_INT >= 21) {
-                Set<Voice> voices = engine[0].getVoices();
-                Voice offlineArabic = null;
-                int preference = context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE).getInt("voice", 0);
-                boolean female = preference == 1;
-                if (voices != null) {
-                    for (Voice voice : voices) {
-                        if (!voice.isNetworkConnectionRequired() && voice.getLocale().getLanguage().equals("ar")) {
-                            if (offlineArabic == null) offlineArabic = voice;
-                            String name = voice.getName().toLowerCase(Locale.ROOT);
-                            if (preference == 0 || name.contains(female ? "female" : "male")) {
-                                offlineArabic = voice;
-                                break;
-                            }
-                        }
-                    }
-                }
-                if (offlineArabic == null) { finish.run(); return; }
-                engine[0].setVoice(offlineArabic);
-            }
-            float speed = Math.max(0.5f, context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE)
-                    .getInt("speech_speed", 100) / 100f);
-            engine[0].setSpeechRate(speed);
-            engine[0].setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                @Override public void onStart(String utteranceId) {}
-                @Override public void onDone(String utteranceId) { finish.run(); }
-                @Override public void onError(String utteranceId) { finish.run(); }
-            });
-            engine[0].speak(spoken, TextToSpeech.QUEUE_FLUSH, null, "hanan-alarm");
-            new android.os.Handler(context.getMainLooper()).postDelayed(finish, 20000);
+            return;
+        }
+        PendingResult result = goAsync();
+        int volume = context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE)
+                .getInt("voice_volume", 100);
+        RecordedAudio.play(context, audioResource, volume, () -> {
+            ReminderScheduler.schedule(context);
+            result.finish();
         });
-        ReminderScheduler.schedule(context);
+    }
+
+    private static int prayerAudio(int alarmId) {
+        switch (alarmId) {
+            case 100: return R.raw.voice_fajr;
+            case 102: return R.raw.voice_dhuhr;
+            case 103: return R.raw.voice_asr;
+            case 104: return R.raw.voice_maghrib;
+            case 105: return R.raw.voice_isha;
+            default: return 0;
+        }
     }
 }

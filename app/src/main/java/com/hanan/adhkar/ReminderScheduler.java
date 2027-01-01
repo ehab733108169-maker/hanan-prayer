@@ -31,7 +31,7 @@ final class ReminderScheduler {
                     if (at > now.getTimeInMillis() && at < nextAt) {
                         nextAt = at;
                         nextTitle = "حان وقت الصلاة";
-                        nextMessage = "حان الآن وقت صلاة " + PrayerTimes.NAMES[i] + " يا حنان، قومي إلى الصلاة";
+                        nextMessage = "يا حنان، حان الآن وقت صلاة " + PrayerTimes.NAMES[i];
                         nextId = 100 + i;
                     }
                 }

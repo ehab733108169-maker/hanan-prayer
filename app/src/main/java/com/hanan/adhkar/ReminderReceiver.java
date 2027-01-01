@@ -16,48 +16,30 @@ public class ReminderReceiver extends BroadcastReceiver {
         if (message == null || message.isEmpty()) return;
         String title = intent.getStringExtra("title");
         int id = intent.getIntExtra("alarm_id", 1);
+        Intent service = new Intent(context, ReminderForegroundService.class);
+        service.putExtra("title", title);
+        service.putExtra("message", message);
+        service.putExtra("alarm_id", id);
         if (Build.VERSION.SDK_INT >= 26) {
-            Intent open = new Intent(context, MainActivity.class);
-            PendingIntent content = PendingIntent.getActivity(context, id, open,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            Notification.Builder builder = new Notification.Builder(context, "hanan_reminders")
-                    .setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle(title)
-                    .setContentText(message).setStyle(new Notification.BigTextStyle().bigText(message))
-                    .setContentIntent(content).setAutoCancel(true);
-            ((NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE)).notify(id, builder.build());
+            context.startForegroundService(service);
         } else {
-            Notification.Builder builder = new Notification.Builder(context).setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                    .setContentTitle(title).setContentText(message).setAutoCancel(true);
-            ((NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE)).notify(id, builder.build());
+            context.startService(service);
         }
-        int vibrationLevel = context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE).getInt("vibration", 45);
-        Vibrator vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
-        if (vibrationLevel > 0 && vibrator != null && vibrator.hasVibrator()) {
-            if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createOneShot(80, Math.min(255, vibrationLevel * 2)));
-            else vibrator.vibrate(80);
-        }
-        int audioResource = audioForAlarm(id);
-        if (audioResource == 0) {
-            ReminderScheduler.schedule(context);
-            return;
-        }
-        PendingResult result = goAsync();
-        android.content.SharedPreferences prefs = context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE);
-        int volume = prefs.getInt("voice_volume", 100);
-        int speed = prefs.getInt("speech_speed", 100);
-        RecordedAudio.play(context, audioResource, volume, speed, () -> {
-            ReminderScheduler.schedule(context);
-            result.finish();
-        });
     }
 
-    private static int audioForAlarm(int alarmId) {
+    static int audioForAlarm(int alarmId) {
         switch (alarmId) {
             case 100: return R.raw.voice_fajr;
             case 102: return R.raw.voice_dhuhr;
             case 103: return R.raw.voice_asr;
             case 104: return R.raw.voice_maghrib;
             case 105: return R.raw.voice_isha;
+            case 300: return R.raw.voice_morning;
+            case 301: return R.raw.voice_evening;
+            case 302: return R.raw.voice_sunrise;
+            case 303: return R.raw.voice_sunset;
+            case 304: return R.raw.voice_night;
+            case 305: return R.raw.voice_sleep;
             case 200: return R.raw.voice_before_fajr;
             case 202: return R.raw.voice_before_dhuhr;
             case 203: return R.raw.voice_before_asr;

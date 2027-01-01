@@ -36,27 +36,40 @@ public class ReminderReceiver extends BroadcastReceiver {
             if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createOneShot(80, Math.min(255, vibrationLevel * 2)));
             else vibrator.vibrate(80);
         }
-        int audioResource = prayerAudio(id);
+        int audioResource = audioForAlarm(id);
         if (audioResource == 0) {
             ReminderScheduler.schedule(context);
             return;
         }
         PendingResult result = goAsync();
-        int volume = context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE)
-                .getInt("voice_volume", 100);
-        RecordedAudio.play(context, audioResource, volume, () -> {
+        android.content.SharedPreferences prefs = context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE);
+        int volume = prefs.getInt("voice_volume", 100);
+        int speed = prefs.getInt("speech_speed", 100);
+        RecordedAudio.play(context, audioResource, volume, speed, () -> {
             ReminderScheduler.schedule(context);
             result.finish();
         });
     }
 
-    private static int prayerAudio(int alarmId) {
+    private static int audioForAlarm(int alarmId) {
         switch (alarmId) {
             case 100: return R.raw.voice_fajr;
             case 102: return R.raw.voice_dhuhr;
             case 103: return R.raw.voice_asr;
             case 104: return R.raw.voice_maghrib;
             case 105: return R.raw.voice_isha;
+            case 200: return R.raw.voice_before_fajr;
+            case 202: return R.raw.voice_before_dhuhr;
+            case 203: return R.raw.voice_before_asr;
+            case 204: return R.raw.voice_before_maghrib;
+            case 205: return R.raw.voice_before_isha;
+            case 310: return R.raw.voice_sunrise;
+            case 320: return R.raw.voice_morning;
+            case 321: return R.raw.voice_evening;
+            case 400: return R.raw.voice_hourly_0;
+            case 401: return R.raw.voice_hourly_1;
+            case 402: return R.raw.voice_hourly_2;
+            case 403: return R.raw.voice_hourly_3;
             default: return 0;
         }
     }

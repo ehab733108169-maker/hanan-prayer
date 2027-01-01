@@ -276,6 +276,8 @@ public class MainActivity extends Activity implements SensorEventListener {
         String[] list = items[dhikrCategory];
         if (dhikrIndex >= list.length) {
             addText("تقبل الله منك يا حنان، أكملت أذكارك", 22, GOLD, true, 14);
+            RecordedAudio.play(this, R.raw.voice_dhikr_complete, prefs.getInt("voice_volume", 100),
+                    prefs.getInt("speech_speed", 100), null);
             return;
         }
         int[] counts = dhikrCounts(dhikrCategory);
@@ -403,6 +405,18 @@ public class MainActivity extends Activity implements SensorEventListener {
     private void buildSettingsPage() {
         addText("إعدادات التنبيه", 20, GOLD, true, 8);
         addText("الصوت المسجل: عربي نسائي", 16, Color.WHITE, false, 2);
+        addText("سرعة الصوت", 16, Color.WHITE, false, 2);
+        SeekBar speed = new SeekBar(this);
+        speed.setMax(150);
+        speed.setProgress(prefs.getInt("speech_speed", 100));
+        speed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int progress, boolean user) {
+                if (user) prefs.edit().putInt("speech_speed", Math.max(50, progress)).apply();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        page.addView(speed, matchWrap());
         addText("مستوى الصوت", 16, Color.WHITE, false, 2);
         SeekBar volume = new SeekBar(this);
         volume.setMax(100);
@@ -533,7 +547,8 @@ public class MainActivity extends Activity implements SensorEventListener {
     }
 
     private void playTestSound() {
-        RecordedAudio.play(this, R.raw.voice_greeting, prefs.getInt("voice_volume", 100), null);
+        RecordedAudio.play(this, R.raw.voice_greeting, prefs.getInt("voice_volume", 100),
+                prefs.getInt("speech_speed", 100), null);
     }
 
     private void dial() {

@@ -22,8 +22,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.Voice;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -41,7 +39,6 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
-import java.util.Set;
 
 public class MainActivity extends Activity implements SensorEventListener {
     static final String PREFS = "hanan_preferences";
@@ -53,13 +50,11 @@ public class MainActivity extends Activity implements SensorEventListener {
     final Handler handler = new Handler(Looper.getMainLooper());
     SharedPreferences prefs;
     LinearLayout page;
-    TextToSpeech tts;
     Typeface arabicTextFont, arabicHeadingFont;
     SensorManager sensorManager;
     Sensor rotationSensor;
     float[] rotation = new float[9], orientation = new float[3];
     boolean compassActive;
-    boolean offlineArabicVoiceAvailable;
     int currentPage = 0, dhikrCategory = 0, dhikrIndex = 0, dhikrRemaining = 0;
     int tasbeehCount = 0, tasbeehGoal = 33, adviceIndex = 0, lastBearing = -1000;
     TextView compassDial, compassDirection;
@@ -107,19 +102,6 @@ public class MainActivity extends Activity implements SensorEventListener {
         requestNotificationPermission();
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
         rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-        tts = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS) {
-                int result = tts.setLanguage(new Locale("ar"));tts.setSpeechRate(0.82f);
-tts.setPitch(1.05f);
-                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    Toast.makeText(this, "يلزم تثبيت صوت عربي غير متصل بالإنترنت من إعدادات الجهاز", Toast.LENGTH_LONG).show();
-                }
-                offlineArabicVoiceAvailable = chooseOfflineArabicVoice(prefs.getInt("voice", 0));
-                if (!offlineArabicVoiceAvailable) {
-                    Toast.makeText(this, "لا يوجد صوت عربي محلي. ثبّتي صوتاً عربياً يعمل دون إنترنت من إعدادات الجهاز.", Toast.LENGTH_LONG).show();
-                }
-            }
-        });
         ReminderScheduler.schedule(this);
         showPage(prefs.getBoolean("started", false) ? 1 : 0);
         ticker.post(countdown);
@@ -127,7 +109,6 @@ tts.setPitch(1.05f);
 
     @Override protected void onDestroy() {
         ticker.removeCallbacks(countdown);
-        if (tts != null) { tts.stop(); tts.shutdown(); }
         if (sensorManager != null) sensorManager.unregisterListener(this);
         super.onDestroy();
     }
@@ -295,7 +276,8 @@ tts.setPitch(1.05f);
         String[] list = items[dhikrCategory];
         if (dhikrIndex >= list.length) {
             addText("تقبل الله منك يا حنان، أكملت أذكارك", 22, GOLD, true, 14);
-            speak("تقبل الله منك يا حنان، أكملت أذكارك");
+            RecordedAudio.play(this, R.raw.voice_dhikr_complete, prefs.getInt("voice_volume", 100),
+                    prefs.getInt("speech_speed", 100), null);
             return;
         }
         int[] counts = dhikrCounts(dhikrCategory);
@@ -400,7 +382,7 @@ tts.setPitch(1.05f);
     }
 
     private void buildNotificationsPage() {
-        addText("تعمل التنبيهات عند سماح النظام بالتنبيهات الدقيقة. يلزم اختيار صوت عربي يعمل دون إنترنت في الجهاز.", 15, Color.LTGRAY, false, 10);
+        addText("تعمل التنبيهات عند سماح النظام بالتنبيهات الدقيقة. التنبيهات الصوتية مسجلة وتعمل دون إنترنت.", 15, Color.LTGRAY, false, 10);
         for (int i : new int[]{0, 2, 3, 4, 5}) {
             switchPref("تنبيه صلاة " + PrayerTimes.NAMES[i], "alarm_prayer_" + i, true);
             switchPref("قبل " + PrayerTimes.NAMES[i] + " بعشر دقائق", "alarm_before_" + i, true);
@@ -410,7 +392,7 @@ tts.setPitch(1.05f);
         switchPref("تذكير أذكار المساء", "alarm_evening", true);
         switchPref("تذكير التسبيح كل ساعة", "alarm_hourly", true);
         Button test = button("جرّبي الصوت الآن", NAVY, GOLD);
-        test.setOnClickListener(v -> speak("السلام عليك يا حنان، هذا صوت التنبيه"));
+        test.setOnClickListener(v -> playTestSound());
         page.addView(test, matchWrap());
         Button exact = button("السماح بالتنبيه الدقيق", NAVY, GOLD);
         exact.setOnClickListener(v -> requestExactAlarmAccess());
@@ -422,32 +404,31 @@ tts.setPitch(1.05f);
 
     private void buildSettingsPage() {
         addText("إعدادات التنبيه", 20, GOLD, true, 8);
-        Spinner voice = spinner(new String[]{"صوت الجهاز الافتراضي", "صوت امرأة (إن توفر)", "صوت رجل (إن توفر)"});
-        voice.setSelection(prefs.getInt("voice", 0));
-        voice.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            boolean first = true;
-            @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                if (first) { first = false; return; }
-                prefs.edit().putInt("voice", pos).apply();
-                if (!chooseOfflineArabicVoice(pos)) Toast.makeText(MainActivity.this,
-                        "الصوت العربي المحلي غير متاح على هذا الجهاز.", Toast.LENGTH_SHORT).show();
-            }
-            @Override public void onNothingSelected(AdapterView<?> p) {}
-        });
-        page.addView(voice, matchWrap());
+        addText("الصوت المسجل: عربي نسائي", 16, Color.WHITE, false, 2);
         addText("سرعة الصوت", 16, Color.WHITE, false, 2);
         SeekBar speed = new SeekBar(this);
         speed.setMax(150);
         speed.setProgress(prefs.getInt("speech_speed", 100));
         speed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int progress, boolean user) {
-                if (progress >= 50 && tts != null) tts.setSpeechRate(progress / 100f);
                 if (user) prefs.edit().putInt("speech_speed", Math.max(50, progress)).apply();
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
         });
         page.addView(speed, matchWrap());
+        addText("مستوى الصوت", 16, Color.WHITE, false, 2);
+        SeekBar volume = new SeekBar(this);
+        volume.setMax(100);
+        volume.setProgress(prefs.getInt("voice_volume", 100));
+        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int progress, boolean user) {
+                if (user) prefs.edit().putInt("voice_volume", progress).apply();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        page.addView(volume, matchWrap());
         addText("قوة الاهتزاز", 16, Color.WHITE, false, 2);
         SeekBar vibration = new SeekBar(this);
         vibration.setMax(100);
@@ -461,7 +442,7 @@ tts.setPitch(1.05f);
         });
         page.addView(vibration, matchWrap());
         Button sound = button("جرّبي الصوت الآن", NAVY, GOLD);
-        sound.setOnClickListener(v -> speak("السلام عليك يا حنان، هذا صوت التنبيه"));
+        sound.setOnClickListener(v -> playTestSound());
         page.addView(sound, matchWrap());
         developerCard();
     }
@@ -565,41 +546,9 @@ tts.setPitch(1.05f);
         return months[Math.max(0, Math.min(11, month - 1))];
     }
 
-    private void speak(String value) {
-        if (tts == null) {
-            Toast.makeText(this, "خدمة النطق غير جاهزة", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        offlineArabicVoiceAvailable = chooseOfflineArabicVoice(prefs.getInt("voice", 0));
-        if (!offlineArabicVoiceAvailable) {
-            Toast.makeText(this, "لا يتوفر صوت عربي محلي على هذا الجهاز", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        tts.setSpeechRate(Math.max(0.5f, prefs.getInt("speech_speed", 100) / 100f));
-        tts.speak(value, TextToSpeech.QUEUE_FLUSH, null, "hanan-voice");
-    }
-
-    private boolean chooseOfflineArabicVoice(int choice) {
-        if (tts == null || Build.VERSION.SDK_INT < 21) return false;
-        Set<Voice> voices = tts.getVoices();
-        if (voices == null) return false;
-        boolean female = choice == 1;
-        Voice fallback = null;
-        for (Voice voice : voices) {
-            if (voice.getLocale().getLanguage().equals("ar") && !voice.isNetworkConnectionRequired()) {
-                if (fallback == null) fallback = voice;
-                String name = voice.getName().toLowerCase(Locale.ROOT);
-                if (choice == 0 || name.contains(female ? "female" : "male")) {
-                    tts.setVoice(voice);
-                    return true;
-                }
-            }
-        }
-        if (fallback != null) {
-            tts.setVoice(fallback);
-            return true;
-        }
-        return false;
+    private void playTestSound() {
+        RecordedAudio.play(this, R.raw.voice_greeting, prefs.getInt("voice_volume", 100),
+                prefs.getInt("speech_speed", 100), null);
     }
 
     private void dial() {

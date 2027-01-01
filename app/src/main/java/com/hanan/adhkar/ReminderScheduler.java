@@ -74,8 +74,9 @@ final class ReminderScheduler {
             hour.add(Calendar.HOUR_OF_DAY, 1);
             hour.set(Calendar.MINUTE, 0); hour.set(Calendar.SECOND, 0); hour.set(Calendar.MILLISECOND, 0);
             int index = hour.get(Calendar.HOUR_OF_DAY) % 4;
-            String[] messages = {"سبحان الله وبحمده يا حنان", "لا إله إلا الله، جددي إيمانك يا حنان",
-                    "استغفري الله يا حنان، فالاستغفار راحة للقلب", "صلي على النبي يا حنان، اللهم صل وسلم على محمد"};
+            String[] messages = {"يا حنان حياتي سبحان الله وبحمده", "يا حنان حياتي لا إله إلا الله، جددي إيمانك",
+                    "يا حنان حياتي استغفري الله، فالاستغفار راحة للقلب",
+                    "يا حنان حياتي صلي على النبي، اللهم صل وسلم على محمد"};
             scheduleOne(context, alarms, hour.getTimeInMillis(), now, "تذكير الذكر", messages[index], 400 + index);
         }
     }
@@ -117,11 +118,11 @@ final class ReminderScheduler {
 
     private static String beforeMessage(int prayer) {
         switch (prayer) {
-            case 0: return "يا حنان، اقترب وقت الفجر، استعدي للصلاة، الصلاة خير من النوم";
-            case 2: return "يا حنان، اقترب وقت الظهر، اتركي ما بيدك واستعدي للصلاة";
-            case 3: return "يا حنان، اقترب وقت العصر، حافظي على صلاتك بارك الله فيك";
-            case 4: return "يا حنان، اقترب وقت المغرب، استعدي لصلاة المغرب";
-            default: return "يا حنان، اقترب وقت العشاء، لا تنامي قبل أن تصلي العشاء";
+            case 0: return "يا حنان حياتي اقترب وقت الفجر، استعدي للصلاة، الصلاة خير من النوم";
+            case 2: return "يا حنان حياتي اقترب وقت الظهر، اتركي ما بيدك واستعدي للصلاة";
+            case 3: return "يا حنان حياتي اقترب وقت العصر، حافظي على صلاتك بارك الله فيك";
+            case 4: return "يا حنان حياتي اقترب وقت المغرب، استعدي لصلاة المغرب";
+            default: return "يا حنان حياتي اقترب وقت العشاء، لا تنامي قبل أن تصلي العشاء";
         }
     }
 

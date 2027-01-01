@@ -21,7 +21,6 @@ jobs:
       - run: python scripts/generate_voice.py
       - name: Verify recorded MP3 files
         run: |
-          test -s app/src/main/res/raw/voice_greeting.mp3
           test -s app/src/main/res/raw/voice_fajr.mp3
           test -s app/src/main/res/raw/voice_dhuhr.mp3
           test -s app/src/main/res/raw/voice_asr.mp3

@@ -681,7 +681,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     }
 
     private void playTestSound() {
-        RecordedAudio.play(this, R.raw.voice_greeting, prefs.getInt("voice_volume", 100),
+        RecordedAudio.play(this, R.raw.voice_fajr, prefs.getInt("voice_volume", 100),
                 prefs.getInt("speech_speed", 100), null);
     }
 

@@ -2,7 +2,6 @@ package com.hanan.adhkar;
 
 import java.util.Calendar;
 import java.util.Locale;
-import java.util.TimeZone;
 
 final class PrayerTimes {
     static final String[] NAMES = {"الفجر", "الشروق", "الظهر", "العصر", "المغرب", "العشاء"};
@@ -17,7 +16,12 @@ final class PrayerTimes {
             new City("الضالع", 13.6957, 44.7314), new City("لحج", 13.0567, 44.8833),
             new City("أبين", 13.0833, 45.3667), new City("شبوة", 14.5393, 46.8319),
             new City("المهرة", 16.2079, 52.1760), new City("سقطرى", 12.4634, 53.8237),
-            new City("البيضاء", 14.1060, 45.5510), new City("الجوف", 16.4650, 45.2990)
+            new City("البيضاء", 14.1060, 45.5510), new City("الجوف", 16.4650, 45.2990),
+            new City("الدمام", 26.4207, 50.0888), new City("أبها", 18.2164, 42.5053),
+            new City("تبوك", 28.3838, 36.5550), new City("حائل", 27.5114, 41.7208),
+            new City("عرعر", 30.9753, 41.0381), new City("جازان", 16.8892, 42.5511),
+            new City("نجران", 17.5650, 44.2289), new City("الباحة", 20.0129, 41.4677),
+            new City("سكاكا", 29.9697, 40.2064)
     };
 
     static final class City {
@@ -27,6 +31,10 @@ final class PrayerTimes {
     }
 
     static int[] calculate(City city, Calendar day) {
+        return calculate(city, day, 0);
+    }
+
+    static int[] calculate(City city, Calendar day, int method) {
         int ordinal = day.get(Calendar.DAY_OF_YEAR);
         double gamma = 2.0 * Math.PI / 365.0 * (ordinal - 1);
         double decl = 0.006918 - 0.399912 * Math.cos(gamma) + 0.070257 * Math.sin(gamma)
@@ -37,7 +45,7 @@ final class PrayerTimes {
                 - 0.040849 * Math.sin(2 * gamma));
         double lat = Math.toRadians(city.lat);
         double noon = 720 - 4 * city.lon - eqMinutes + day.getTimeZone().getOffset(day.getTimeInMillis()) / 60000.0;
-        double fajrAngle = hourAngle(lat, decl, Math.toRadians(-18));
+        double fajrAngle = hourAngle(lat, decl, Math.toRadians(method == 1 ? -19.5 : method == 2 ? -18.5 : -18));
         double riseAngle = hourAngle(lat, decl, Math.toRadians(-0.833));
         double asrAltitude = Math.atan(1.0 / (1.0 + Math.tan(Math.abs(lat - decl))));
         double asrAngle = hourAngle(lat, decl, asrAltitude);
@@ -47,7 +55,9 @@ final class PrayerTimes {
         result[2] = minuteOfDay(noon);
         result[3] = minuteOfDay(noon + 4 * asrAngle);
         result[4] = minuteOfDay(noon + 4 * riseAngle);
-        result[5] = minuteOfDay(noon + 4 * hourAngle(lat, decl, Math.toRadians(-17)));
+        result[5] = method == 2
+                ? (result[4] + 90) % 1440
+                : minuteOfDay(noon + 4 * hourAngle(lat, decl, Math.toRadians(method == 1 ? -17.5 : -17)));
         return result;
     }
 

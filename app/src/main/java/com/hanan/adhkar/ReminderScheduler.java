@@ -37,8 +37,8 @@ final class ReminderScheduler {
                 "قبل الفجر", "يا حنان، هذا وقت الاستغفار، استغفري وادعي لنفسك ولمن تحبين", 0);
         schedulePrayer(context, city, now, 501, "alarm_night_after_fajr", 20, 0,
                 "بعد الفجر", "يا حنان، لا تنامي عن ذكر الله، قولي أذكار الصباح وسبحي حتى تطلع الشمس", 0);
-        scheduleDaily(context, now, 502, "alarm_night_dhuha", 9, 0,
-                "وقت الضحى", "يا حنان، صلي ركعتي الضحى، فهي صدقة عن كل مفصل", -1);
+        schedulePrayer(context, city, now, 502, "alarm_night_dhuha", 20, 1,
+                "وقت الضحى", "يا حنان، صلي ركعتي الضحى، فهي صدقة عن كل مفصل", 2);
         schedulePrayer(context, city, now, 503, "alarm_night_before_noon", -15, 2,
                 "قبل الظهر", "يا حنان، جددي وضوءك واستعدي للصلاة، وادعي بما في قلبك", 2);
         schedulePrayer(context, city, now, 504, "alarm_night_after_asr", 15, 3,

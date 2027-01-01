@@ -77,12 +77,10 @@ public class ReminderPlaybackService extends Service {
         tts = new TextToSpeech(getApplicationContext(), status -> {
             if (status != TextToSpeech.SUCCESS) { stopPlayback(startId); return; }
             int language = tts.setLanguage(new Locale("ar"));
-            if (language == TextToSpeech.LANG_MISSING_DATA || language == TextToSpeech.LANG_NOT_SUPPORTED
-                    || !setOfflineVoice()) {
-                Log.w("HananPrayer", "No offline Arabic TTS voice is installed.");
-                stopPlayback(startId);
-                return;
-            }
+            boolean arabicAvailable = language != TextToSpeech.LANG_MISSING_DATA
+                    && language != TextToSpeech.LANG_NOT_SUPPORTED;
+            if (!arabicAvailable) tts.setLanguage(Locale.getDefault());
+            setOfflineVoice();
             android.content.SharedPreferences prefs = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE);
             tts.setSpeechRate(Math.max(0.5f, prefs.getInt("speech_speed", 78) / 100f));
             tts.setPitch(Math.max(0.5f, prefs.getInt("speech_pitch", 98) / 100f));
@@ -113,21 +111,25 @@ public class ReminderPlaybackService extends Service {
     private boolean setOfflineVoice() {
         if (Build.VERSION.SDK_INT < 21) return true;
         Set<Voice> voices = tts.getVoices();
-        if (voices == null) return false;
+        if (voices == null) return true;
         int preference = getSharedPreferences(MainActivity.PREFS, MODE_PRIVATE).getInt("voice", 0);
         boolean female = preference == 1;
-        Voice fallback = null;
+        Voice arabicFallback = null;
+        Voice defaultFallback = null;
         for (Voice voice : voices) {
-            if (voice.isNetworkConnectionRequired() || !voice.getLocale().getLanguage().equals("ar")) continue;
-            if (fallback == null) fallback = voice;
-            String name = voice.getName().toLowerCase(Locale.ROOT);
-            if (preference == 0 || name.contains(female ? "female" : "male")) {
-                tts.setVoice(voice);
-                return true;
+            if (voice.isNetworkConnectionRequired()) continue;
+            if (defaultFallback == null) defaultFallback = voice;
+            if (voice.getLocale().getLanguage().equals("ar")) {
+                if (arabicFallback == null) arabicFallback = voice;
+                String name = voice.getName().toLowerCase(Locale.ROOT);
+                if (preference == 0 || name.contains(female ? "female" : "male")) {
+                    tts.setVoice(voice);
+                    return true;
+                }
             }
         }
-        if (fallback == null) return false;
-        tts.setVoice(fallback);
+        if (arabicFallback != null) tts.setVoice(arabicFallback);
+        else if (defaultFallback != null) tts.setVoice(defaultFallback);
         return true;
     }
 

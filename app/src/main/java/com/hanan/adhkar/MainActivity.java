@@ -233,12 +233,9 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     private void applyBackground() {
         String mode = prefs == null ? "night" : prefs.getString("background_mode", "night");
-        int color = "dusk".equals(mode) ? Color.rgb(28, 22, 38)
-                : "dawn".equals(mode) ? Color.rgb(24, 31, 48) : NAVY;
-        if (prefs != null && !prefs.getBoolean("dark_mode", true)) color = Color.rgb(17, 29, 46);
-        page.setBackgroundColor(color);
-        if (contentScroll != null) contentScroll.setBackgroundColor(color);
-        if (activityRoot != null) activityRoot.setBackgroundColor(color);
+        page.setBackgroundResource(R.drawable.bg_gradient);
+        if (contentScroll != null) contentScroll.setBackgroundResource(R.drawable.bg_gradient);
+        if (activityRoot != null) activityRoot.setBackgroundResource(R.drawable.bg_gradient);
     }
 
     private void ensureNotificationChannel() {
@@ -288,6 +285,10 @@ public class MainActivity extends Activity implements SensorEventListener {
             ornament.setPadding(0, dp(4), 0, dp(10));
             page.addView(ornament, matchWrap());
         }
+        TextView stars = text("✧  ·  ✦  ·  ✧", 12, Color.rgb(225, 204, 136), false);
+        stars.setGravity(Gravity.CENTER);
+        stars.setPadding(0, dp(2), 0, dp(4));
+        page.addView(stars, matchWrap());
         switch (screen) {
             case 1: buildHome(); break;
             case 2: buildPrayerPage(); break;
@@ -300,6 +301,11 @@ public class MainActivity extends Activity implements SensorEventListener {
             case 7: buildSettingsPage(); currentSection = 8; break;
             default: buildHome(); currentSection = 1;
         }
+        TextView landmarks = text("◡  ⌂  ◡  ⌂  ◡", 14, Color.rgb(145, 151, 177), false);
+        landmarks.setGravity(Gravity.CENTER);
+        landmarks.setPadding(0, dp(12), 0, dp(4));
+        landmarks.setAlpha(0.65f);
+        page.addView(landmarks, matchWrap());
         buildBottomNavigation();
         setContentView(activityRoot);
         if (previousScrollY > 0) contentScroll.post(() -> contentScroll.scrollTo(0, previousScrollY));
@@ -858,7 +864,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         addSlider(sound, "طبقة الصوت", "speech_pitch", 98, 50, 150, "");
         switchPref(sound, "اهتزاز خفيف عند النداء", "vibration_enabled", true);
         Button test = button("🔊 تجربة النداء الآن", GOLD, NAVY);
-        test.setOnClickListener(v -> speak("السلام عليك يا حنان، هذا نداء تجريبي"));
+        test.setOnClickListener(v -> speak("يا حنان، هذا تجربة النداء، حي على الصلاة."));
         sound.addView(test, matchWrap());
 
         LinearLayout alarms = card("التنبيهات");
@@ -1156,11 +1162,7 @@ public class MainActivity extends Activity implements SensorEventListener {
             return;
         }
         offlineArabicVoiceAvailable = chooseOfflineArabicVoice(prefs.getInt("voice", 0));
-        if (!offlineArabicVoiceAvailable) {
-            Toast.makeText(this, "لا يتوفر صوت عربي محلي على هذا الجهاز", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        tts.setSpeechRate(Math.max(0.5f, prefs.getInt("speech_speed", 100) / 100f));
+        tts.setSpeechRate(Math.max(0.5f, prefs.getInt("speech_speed", 78) / 100f));
         tts.setPitch(Math.max(0.5f, prefs.getInt("speech_pitch", 98) / 100f));
         File output = new File(getCacheDir(), "hanan-preview.wav");
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
@@ -1169,13 +1171,17 @@ public class MainActivity extends Activity implements SensorEventListener {
                 handler.post(() -> playPreview(output));
             }
             @Override public void onError(String utteranceId) {
-                handler.post(() -> Toast.makeText(MainActivity.this, "تعذّر إنشاء صوت التنبيه", Toast.LENGTH_SHORT).show());
+                handler.post(() -> speakDirectFallback(value));
             }
         });
-        if (tts.synthesizeToFile(value, null, output, "hanan-preview") != TextToSpeech.SUCCESS) {
-            tts.setOnUtteranceProgressListener(null);
-            tts.speak(value, TextToSpeech.QUEUE_FLUSH, null, "hanan-voice-fallback");
-        }
+        int state = tts.synthesizeToFile(value, null, output, "hanan-preview");
+        if (state != TextToSpeech.SUCCESS) speakDirectFallback(value);
+    }
+
+    private void speakDirectFallback(String value) {
+        if (tts == null) return;
+        tts.setOnUtteranceProgressListener(null);
+        tts.speak(value, TextToSpeech.QUEUE_FLUSH, null, "hanan-voice-fallback");
     }
 
     private void playPreview(File output) {
@@ -1226,14 +1232,22 @@ public class MainActivity extends Activity implements SensorEventListener {
     }
 
     private boolean chooseOfflineArabicVoice(int choice) {
-        if (tts == null || Build.VERSION.SDK_INT < 21) return false;
+        if (tts == null) return false;
+        int arStatus = tts.setLanguage(new Locale("ar"));
+        if (arStatus == TextToSpeech.LANG_MISSING_DATA || arStatus == TextToSpeech.LANG_NOT_SUPPORTED) {
+            tts.setLanguage(Locale.getDefault());
+        }
+        if (Build.VERSION.SDK_INT < 21) return true;
         Set<Voice> voices = tts.getVoices();
-        if (voices == null) return false;
+        if (voices == null) return true;
         boolean female = choice == 1;
-        Voice fallback = null;
+        Voice arabicFallback = null;
+        Voice defaultFallback = null;
         for (Voice voice : voices) {
-            if (voice.getLocale().getLanguage().equals("ar") && !voice.isNetworkConnectionRequired()) {
-                if (fallback == null) fallback = voice;
+            if (voice.isNetworkConnectionRequired()) continue;
+            if (defaultFallback == null) defaultFallback = voice;
+            if (voice.getLocale().getLanguage().equals("ar")) {
+                if (arabicFallback == null) arabicFallback = voice;
                 String name = voice.getName().toLowerCase(Locale.ROOT);
                 if (choice == 0 || name.contains(female ? "female" : "male")) {
                     tts.setVoice(voice);
@@ -1241,11 +1255,12 @@ public class MainActivity extends Activity implements SensorEventListener {
                 }
             }
         }
-        if (fallback != null) {
-            tts.setVoice(fallback);
+        if (arabicFallback != null) {
+            tts.setVoice(arabicFallback);
             return true;
         }
-        return false;
+        if (defaultFallback != null) tts.setVoice(defaultFallback);
+        return true;
     }
 
     private void dial() {
@@ -1332,7 +1347,32 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     private Spinner spinner(String[] options) {
         Spinner spinner = new Spinner(this);
-        spinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, options));
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this,
+                android.R.layout.simple_spinner_item, options) {
+            @Override public View getView(int position, View convertView, ViewGroup parent) {
+                TextView view = (TextView) super.getView(position, convertView, parent);
+                view.setTextColor(Color.WHITE);
+                view.setTypeface(arabicTextFont);
+                view.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+                view.setTextDirection(View.TEXT_DIRECTION_RTL);
+                view.setBackground(border());
+                view.setPadding(dp(12), dp(10), dp(12), dp(10));
+                return view;
+            }
+            @Override public View getDropDownView(int position, View convertView, ViewGroup parent) {
+                TextView view = (TextView) super.getDropDownView(position, convertView, parent);
+                view.setTextColor(Color.WHITE);
+                view.setTypeface(arabicTextFont);
+                view.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+                view.setTextDirection(View.TEXT_DIRECTION_RTL);
+                view.setBackgroundColor(NAVY);
+                view.setPadding(dp(16), dp(14), dp(16), dp(14));
+                return view;
+            }
+        };
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spinner.setAdapter(adapter);
+        spinner.setPopupBackgroundDrawable(border());
         spinner.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         return spinner;
     }
@@ -1357,6 +1397,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         view.setGravity(Gravity.CENTER);
         view.setLineSpacing(dp(4), 1f);
         view.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        if (bold && color == GOLD) view.setShadowLayer(dp(5), 0, 0, Color.rgb(246, 210, 118));
         return view;
     }
 
@@ -1379,9 +1420,9 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     private android.graphics.drawable.GradientDrawable border() {
         android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
-        d.setColor(NAVY);
+        d.setColor(Color.argb(190, 12, 25, 48));
         d.setCornerRadius(dp(13));
-        d.setStroke(dp(1), GOLD);
+        d.setStroke(dp(2), GOLD);
         return d;
     }
 
